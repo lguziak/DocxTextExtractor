@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DocxTextExtractor", "DocxTextExtractor\DocxTextExtractor.csproj", "{36FA73F4-3BB9-4BC2-8F9D-2330A48CFC74}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DocxTextExtractor.Sample", "DocxTextExtractor.Sample\DocxTextExtractor.Sample.csproj", "{946EE142-8022-4A7A-A581-56F8AE70B0ED}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DocxTextExtractor.Tests", "DocxTextExtractor.Tests\DocxTextExtractor.Tests.csproj", "{0227EE0F-1487-4B05-8EBC-8759CCD39EF9}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{36FA73F4-3BB9-4BC2-8F9D-2330A48CFC74}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{36FA73F4-3BB9-4BC2-8F9D-2330A48CFC74}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{36FA73F4-3BB9-4BC2-8F9D-2330A48CFC74}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{36FA73F4-3BB9-4BC2-8F9D-2330A48CFC74}.Release|Any CPU.Build.0 = Release|Any CPU
+		{946EE142-8022-4A7A-A581-56F8AE70B0ED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{946EE142-8022-4A7A-A581-56F8AE70B0ED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{946EE142-8022-4A7A-A581-56F8AE70B0ED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{946EE142-8022-4A7A-A581-56F8AE70B0ED}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0227EE0F-1487-4B05-8EBC-8759CCD39EF9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0227EE0F-1487-4B05-8EBC-8759CCD39EF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0227EE0F-1487-4B05-8EBC-8759CCD39EF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0227EE0F-1487-4B05-8EBC-8759CCD39EF9}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
