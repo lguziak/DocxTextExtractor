@@ -3,7 +3,7 @@ using DocxTextExtractor;
 if (args.Length < 2)
 {
     Console.WriteLine("Usage: DocxTextExtractor.Sample <outputDirectory> <file1.docx> [file2.docx] ...");
-    Console.WriteLine("Options: --include-headers-footers --no-paragraph-breaks --no-tables");
+    Console.WriteLine("Options: --include-headers-footers --no-paragraph-breaks --no-tables --extract-headings --headings-only --extract-toc --toc-only");
     return;
 }
 
@@ -12,6 +12,10 @@ var files = new List<string>();
 var includeHeadersAndFooters = false;
 var preserveParagraphBreaks = true;
 var includeTables = true;
+var extractHeadings = false;
+var headingsOnly = false;
+var extractToc = false;
+var tocOnly = false;
 
 foreach (var arg in args.Skip(1))
 {
@@ -33,6 +37,32 @@ foreach (var arg in args.Skip(1))
         continue;
     }
 
+    if (string.Equals(arg, "--extract-headings", StringComparison.OrdinalIgnoreCase))
+    {
+        extractHeadings = true;
+        continue;
+    }
+
+    if (string.Equals(arg, "--headings-only", StringComparison.OrdinalIgnoreCase))
+    {
+        headingsOnly = true;
+        extractHeadings = true;
+        continue;
+    }
+
+    if (string.Equals(arg, "--extract-toc", StringComparison.OrdinalIgnoreCase))
+    {
+        extractToc = true;
+        continue;
+    }
+
+    if (string.Equals(arg, "--toc-only", StringComparison.OrdinalIgnoreCase))
+    {
+        tocOnly = true;
+        extractToc = true;
+        continue;
+    }
+
     files.Add(arg);
 }
 
@@ -50,6 +80,13 @@ var options = new ExtractionOptions
     IncludeTables = includeTables
 };
 
-await service.ExtractTextAsync(files, outputDirectory, options);
+if (!headingsOnly && !tocOnly)
+    await service.ExtractTextAsync(files, outputDirectory, options);
+
+if (extractHeadings)
+    await service.ExtractHeadingsAsync(files, outputDirectory, options);
+
+if (extractToc)
+    await service.ExtractTableOfContentsAsync(files, outputDirectory, options);
 
 Console.WriteLine($"Processed {files.Count} file(s).");

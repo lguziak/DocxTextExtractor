@@ -1,4 +1,6 @@
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -48,6 +50,88 @@ public sealed class DocxTextExtractionService
                 Path.ChangeExtension(Path.GetFileName(filePath), ".txt"));
 
             await File.WriteAllTextAsync(outputPath, text, Encoding.UTF8, ct).ConfigureAwait(false);
+        });
+    }
+
+    public Task ExtractHeadingsAsync(
+        IEnumerable<string> files,
+        string outputDirectory,
+        ExtractionOptions? options = null,
+        int? maxDegreeOfParallelism = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (files is null) throw new ArgumentNullException(nameof(files));
+        if (string.IsNullOrWhiteSpace(outputDirectory))
+            throw new ArgumentException("Output directory must be provided.", nameof(outputDirectory));
+
+        var extractionOptions = options ?? ExtractionOptions.Default;
+        Directory.CreateDirectory(outputDirectory);
+
+        var parallelOptions = new ParallelOptions
+        {
+            CancellationToken = cancellationToken,
+            MaxDegreeOfParallelism = maxDegreeOfParallelism ?? Environment.ProcessorCount
+        };
+
+        return Parallel.ForEachAsync(files, parallelOptions, async (filePath, ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+                throw new ArgumentException("File path must be provided.", nameof(files));
+
+            if (!File.Exists(filePath))
+                throw new FileNotFoundException("Input file not found.", filePath);
+
+            var headings = ExtractHeadingsFromDocx(filePath, extractionOptions);
+            var outputPath = Path.Combine(
+                outputDirectory,
+                $"Headings_{Path.GetFileNameWithoutExtension(filePath)}.json");
+
+            var json = JsonSerializer.Serialize(
+                headings,
+                new JsonSerializerOptions { WriteIndented = true });
+
+            await File.WriteAllTextAsync(outputPath, json, Encoding.UTF8, ct).ConfigureAwait(false);
+        });
+    }
+
+    public Task ExtractTableOfContentsAsync(
+        IEnumerable<string> files,
+        string outputDirectory,
+        ExtractionOptions? options = null,
+        int? maxDegreeOfParallelism = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (files is null) throw new ArgumentNullException(nameof(files));
+        if (string.IsNullOrWhiteSpace(outputDirectory))
+            throw new ArgumentException("Output directory must be provided.", nameof(outputDirectory));
+
+        var extractionOptions = options ?? ExtractionOptions.Default;
+        Directory.CreateDirectory(outputDirectory);
+
+        var parallelOptions = new ParallelOptions
+        {
+            CancellationToken = cancellationToken,
+            MaxDegreeOfParallelism = maxDegreeOfParallelism ?? Environment.ProcessorCount
+        };
+
+        return Parallel.ForEachAsync(files, parallelOptions, async (filePath, ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+                throw new ArgumentException("File path must be provided.", nameof(files));
+
+            if (!File.Exists(filePath))
+                throw new FileNotFoundException("Input file not found.", filePath);
+
+            var toc = ExtractTableOfContentsFromDocx(filePath, extractionOptions);
+            var outputPath = Path.Combine(
+                outputDirectory,
+                $"TableContent_{Path.GetFileNameWithoutExtension(filePath)}.json");
+
+            var json = JsonSerializer.Serialize(
+                toc,
+                new JsonSerializerOptions { WriteIndented = true });
+
+            await File.WriteAllTextAsync(outputPath, json, Encoding.UTF8, ct).ConfigureAwait(false);
         });
     }
 
@@ -137,4 +221,161 @@ public sealed class DocxTextExtractionService
             builder.Append(string.Join("\t", cellTexts));
         }
     }
+
+    private static List<HeadingEntry> ExtractHeadingsFromDocx(string filePath, ExtractionOptions options)
+    {
+        using var document = WordprocessingDocument.Open(filePath, false);
+        var mainPart = document.MainDocumentPart;
+        var body = mainPart?.Document.Body;
+        if (body is null || mainPart is null)
+            return new List<HeadingEntry>();
+
+        var results = new List<HeadingEntry>();
+        HeadingEntry? current = null;
+        var contentBuilder = new StringBuilder();
+
+        foreach (var element in body.Elements<OpenXmlElement>())
+        {
+            if (element is Paragraph paragraph)
+            {
+                if (IsHeadingParagraph(paragraph, mainPart))
+                {
+                    if (current is not null)
+                    {
+                        current = current with
+                        {
+                            HeadingContent = contentBuilder.ToString().Trim()
+                        };
+                        results.Add(current);
+                        contentBuilder.Clear();
+                    }
+
+                    var title = paragraph.InnerText.Trim();
+                    if (title.Length == 0)
+                        continue;
+
+                    current = new HeadingEntry(title, string.Empty);
+
+                    continue;
+                }
+
+                if (current is not null)
+                {
+                    AppendParagraphText(contentBuilder, paragraph, options);
+                }
+            }
+            else if (element is Table table && current is not null && options.IncludeTables)
+            {
+                AppendTableText(contentBuilder, table, options);
+            }
+        }
+
+        if (current is not null)
+        {
+            current = current with { HeadingContent = contentBuilder.ToString().Trim() };
+            results.Add(current);
+        }
+
+        return results;
+    }
+
+    private static List<TableOfContentsEntry> ExtractTableOfContentsFromDocx(string filePath, ExtractionOptions options)
+    {
+        using var document = WordprocessingDocument.Open(filePath, false);
+        var mainPart = document.MainDocumentPart;
+        var body = mainPart?.Document.Body;
+        if (body is null)
+            return new List<TableOfContentsEntry>();
+
+        var results = new List<TableOfContentsEntry>();
+
+        foreach (var paragraph in body.Descendants<Paragraph>())
+        {
+            if (!IsTableOfContentsParagraph(paragraph, mainPart))
+                continue;
+
+            var text = paragraph.InnerText.Trim();
+            if (text.Length == 0)
+                continue;
+
+            var (section, description) = SplitTocText(text);
+            results.Add(new TableOfContentsEntry(section, description));
+        }
+
+        return results;
+    }
+
+    private static bool IsTableOfContentsParagraph(Paragraph paragraph, MainDocumentPart? mainPart)
+    {
+        var styleId = paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value;
+        if (!string.IsNullOrWhiteSpace(styleId) &&
+            styleId.StartsWith("TOC", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (string.IsNullOrWhiteSpace(styleId) || mainPart is null)
+            return false;
+
+        var styles = mainPart.StyleDefinitionsPart?.Styles;
+        if (styles is null)
+            return false;
+
+        var style = styles.Elements<Style>()
+            .FirstOrDefault(s => string.Equals(s.StyleId?.Value, styleId, StringComparison.OrdinalIgnoreCase));
+
+        var styleName = style?.StyleName?.Val?.Value;
+        return !string.IsNullOrWhiteSpace(styleName) &&
+               styleName.StartsWith("TOC", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static (string Section, string Description) SplitTocText(string text)
+    {
+        var trimmed = text.Trim();
+        var separatorIndex = trimmed.IndexOfAny(new[] { '\t', '·', '•' });
+        if (separatorIndex >= 0)
+        {
+            var section = trimmed.Substring(0, separatorIndex).Trim();
+            var description = trimmed[(separatorIndex + 1)..].Trim();
+            return (section, description);
+        }
+
+        var firstSpace = trimmed.IndexOf(' ');
+        if (firstSpace > 0)
+        {
+            var section = trimmed.Substring(0, firstSpace).Trim();
+            var description = trimmed[(firstSpace + 1)..].Trim();
+            return (section, description);
+        }
+
+        return (trimmed, string.Empty);
+    }
+
+    private static bool IsHeadingParagraph(Paragraph paragraph, MainDocumentPart mainPart)
+    {
+        var styleId = paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value;
+        if (!string.IsNullOrWhiteSpace(styleId) &&
+            styleId.StartsWith("Heading", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (string.IsNullOrWhiteSpace(styleId))
+            return false;
+
+        var styles = mainPart.StyleDefinitionsPart?.Styles;
+        if (styles is null)
+            return false;
+
+        var style = styles.Elements<Style>()
+            .FirstOrDefault(s => string.Equals(s.StyleId?.Value, styleId, StringComparison.OrdinalIgnoreCase));
+
+        var styleName = style?.StyleName?.Val?.Value;
+        return !string.IsNullOrWhiteSpace(styleName) &&
+               styleName.StartsWith("Heading", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private readonly record struct HeadingEntry(
+        [property: JsonPropertyName("headingTitle")] string HeadingTitle,
+        [property: JsonPropertyName("HeadingContent")] string HeadingContent);
+
+    private readonly record struct TableOfContentsEntry(
+        [property: JsonPropertyName("section")] string Section,
+        [property: JsonPropertyName("description")] string Description);
 }
