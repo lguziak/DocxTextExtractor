@@ -139,7 +139,7 @@ public sealed class DocxTextExtractionService
     {
         using var document = WordprocessingDocument.Open(filePath, false);
         var mainPart = document.MainDocumentPart;
-        var body = mainPart?.Document.Body;
+        var body = mainPart?.Document?.Body;
         if (body is null)
             return string.Empty;
 
@@ -226,7 +226,7 @@ public sealed class DocxTextExtractionService
     {
         using var document = WordprocessingDocument.Open(filePath, false);
         var mainPart = document.MainDocumentPart;
-        var body = mainPart?.Document.Body;
+        var body = mainPart?.Document?.Body;
         if (body is null || mainPart is null)
             return new List<HeadingEntry>();
 
@@ -242,11 +242,11 @@ public sealed class DocxTextExtractionService
                 {
                     if (current is not null)
                     {
-                        current = current with
+                        current = current.Value with
                         {
                             HeadingContent = contentBuilder.ToString().Trim()
                         };
-                        results.Add(current);
+                        results.Add(current.Value);
                         contentBuilder.Clear();
                     }
 
@@ -272,8 +272,8 @@ public sealed class DocxTextExtractionService
 
         if (current is not null)
         {
-            current = current with { HeadingContent = contentBuilder.ToString().Trim() };
-            results.Add(current);
+            current = current.Value with { HeadingContent = contentBuilder.ToString().Trim() };
+            results.Add(current.Value);
         }
 
         return results;
@@ -283,7 +283,7 @@ public sealed class DocxTextExtractionService
     {
         using var document = WordprocessingDocument.Open(filePath, false);
         var mainPart = document.MainDocumentPart;
-        var body = mainPart?.Document.Body;
+        var body = mainPart?.Document?.Body;
         if (body is null)
             return new List<TableOfContentsEntry>();
 
@@ -303,6 +303,11 @@ public sealed class DocxTextExtractionService
         }
 
         return results;
+
+
+
+
+        
     }
 
     private static bool IsTableOfContentsParagraph(Paragraph paragraph, MainDocumentPart? mainPart)
